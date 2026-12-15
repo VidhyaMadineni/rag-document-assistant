@@ -23,9 +23,9 @@ EDGE_LINES = 3
 MIN_CHUNK_CHARS = 50
 
 
-def read_pdf_pages(path: Path) -> list[str]:
-    """Raw text of every page (index 0 = page 1)."""
-    return [page.extract_text() or "" for page in PdfReader(path).pages]
+def read_pdf_pages(source) -> list[str]:
+    """Raw text of every page (index 0 = page 1). source = a file path or an open binary stream (an upload)."""
+    return [page.extract_text() or "" for page in PdfReader(source).pages]
 
 
 def _key(line: str) -> str:

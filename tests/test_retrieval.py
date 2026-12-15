@@ -69,3 +69,15 @@ def retriever():
 def test_semantic_methods_rank_right_chunk_first(retriever, method, question, expected):
     hits = retriever.search(question, k=3, method=method)
     assert hits[0].chunk["id"] == expected
+
+
+@pytest.mark.models
+def test_upload_is_only_in_the_new_retriever(retriever):
+    upload = {"id": "upload_rules-p1-c0", "doc": "upload_rules.pdf", "title": "upload rules", "page": 1,
+              "text": "Pets are allowed in the branch lounge on Sundays only."}
+    mine = retriever.with_uploads([upload])
+    assert mine.search("Can I bring my dog to the bank?", k=1)[0].chunk["id"] == "upload_rules-p1-c0"
+    assert len(mine.chunks) == len(CHUNKS) + 1
+    # the shared retriever (other visitors) never sees it
+    assert all(h.chunk["id"] != "upload_rules-p1-c0" for h in retriever.search("Can I bring my dog to the bank?", k=3))
+    assert len(retriever.chunks) == len(CHUNKS)

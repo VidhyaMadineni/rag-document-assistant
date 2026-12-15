@@ -1,0 +1,9 @@
+[server]
+# Same limit the app checks in code (service.MAX_UPLOAD_MB); Streamlit's default would advertise 200 MB.
+maxUploadSize = 15
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

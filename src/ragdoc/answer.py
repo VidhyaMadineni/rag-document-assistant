@@ -11,7 +11,7 @@ can't close the block early.
 import re
 from dataclasses import dataclass, field
 
-from ragdoc.config import DEFAULT_METHOD, MIN_SCORE, TOP_K
+from ragdoc.config import ANSWER_K, DEFAULT_METHOD, MIN_SCORE
 from ragdoc.retrieval import Hit
 
 NOT_FOUND = "NOT_FOUND"
@@ -35,6 +35,7 @@ class Answer:
     reason: str | None = None          # low_score | not_found | no_citation | None
     sources: list[Hit] = field(default_factory=list)   # the passages actually cited, in citation order
     hits: list[Hit] = field(default_factory=list)      # everything retrieved (for the UI / debugging)
+    source_numbers: list[int] = field(default_factory=list)  # the [n] each source has in the answer text
 
 
 def _neutralise(text: str) -> str:
@@ -72,7 +73,7 @@ def cited_numbers(text: str, n_passages: int) -> list[int]:
     return seen
 
 
-def answer(question: str, retriever, llm, k: int = TOP_K, method: str = DEFAULT_METHOD,
+def answer(question: str, retriever, llm, k: int = ANSWER_K, method: str = DEFAULT_METHOD,
            min_score: float = MIN_SCORE) -> Answer:
     hits = retriever.search(question, k=k, method=method)
     if not hits or hits[0].score < min_score:
@@ -85,4 +86,4 @@ def answer(question: str, retriever, llm, k: int = TOP_K, method: str = DEFAULT_
     nums = cited_numbers(text, len(hits))
     if not nums:
         return Answer(question, REFUSAL_TEXT, True, "no_citation", hits=hits)
-    return Answer(question, text, False, None, sources=[hits[n - 1] for n in nums], hits=hits)
+    return Answer(question, text, False, None, sources=[hits[n - 1] for n in nums], hits=hits, source_numbers=nums)

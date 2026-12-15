@@ -32,6 +32,10 @@ COLLECTION = "docs"
 # customer-worded questions; BM25 pulled hybrid down, and the reranker added ~1.5 s per question without a gain.
 TOP_K = 5
 DEFAULT_METHOD = "dense"
+# How many passages the LLM reads. Found in the first real test (15 Dec): "My bank hasn't replied ... Ombudsman?" had the
+# rule on page 18 at rank 7, so with 5 passages Gemini (correctly) said NOT_FOUND. Golden set, dense: a correct page in
+# the top 5 = 0.75, top 8 = 0.79, top 10 = 0.83. Ten passages are ~2,000 tokens, cheap, so the LLM gets 10.
+ANSWER_K = 10
 
 # Refusal layer 1 (before any LLM call): if the best dense score is below this, the question is off-topic.
 # Measured 15 Dec: off-topic questions (cake, cricket, weather, "hello") scored 0.46-0.56; the lowest answerable golden

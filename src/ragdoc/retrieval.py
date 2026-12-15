@@ -8,6 +8,7 @@
 - rerank: hybrid's top candidates re-scored by a cross-encoder that reads question + chunk together (slower, sharper)
 """
 import re
+import uuid
 from dataclasses import dataclass
 
 from rank_bm25 import BM25Okapi
@@ -86,7 +87,7 @@ class DenseIndex:
     """Chroma collection holding one vector per chunk (cosine distance)."""
 
     def __init__(self, chunks: list[dict], embedder: Embedder, path=INDEX_DIR, rebuild: bool = False,
-                 title_in_embedding: bool = TITLE_IN_EMBEDDING):
+                 title_in_embedding: bool = TITLE_IN_EMBEDDING, collection: str = COLLECTION):
         self.by_id = {c["id"]: c for c in chunks}
         self.embedder = embedder
         self.title_in_embedding = title_in_embedding
@@ -94,14 +95,18 @@ class DenseIndex:
         signature = f"{embedder.name}|title={title_in_embedding}|n={len(chunks)}|first={chunks[0]['id'] if chunks else ''}"
         client = _chroma(path)
         existing = {c.name if hasattr(c, "name") else c for c in client.list_collections()}
-        if COLLECTION in existing:
-            col = client.get_collection(COLLECTION, embedding_function=None)
+        if collection in existing:
+            col = client.get_collection(collection, embedding_function=None)
             if rebuild or (col.metadata or {}).get("signature") != signature or col.count() != len(chunks):
-                client.delete_collection(COLLECTION)
-        self.col = client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine", "signature": signature},
+                client.delete_collection(collection)
+        self.col = client.get_or_create_collection(collection, metadata={"hnsw:space": "cosine", "signature": signature},
                                                    embedding_function=None)
-        if self.col.count() == 0:
+        if self.col.count() == 0 and chunks:
             self._add(chunks)
+
+    def add(self, chunks: list[dict]) -> None:
+        self.by_id.update({c["id"]: c for c in chunks})
+        self._add(chunks)
 
     def embed_text(self, chunk: dict) -> str:
         return f"{chunk['title']}: {chunk['text']}" if self.title_in_embedding else chunk["text"]
@@ -141,10 +146,37 @@ def rrf(*ranked_lists: list[Hit], k: int) -> list[Hit]:
 
 
 class Retriever:
-    def __init__(self, chunks: list[dict], dense: DenseIndex | None = None, reranker: Reranker | None = None):
+    def __init__(self, chunks: list[dict], dense: DenseIndex | None = None, reranker: Reranker | None = None,
+                 uploads: DenseIndex | None = None):
         self.bm25 = BM25Index(chunks)
         self.dense = dense
         self.reranker = reranker
+        self.uploads = uploads  # PDFs a visitor uploaded: in memory, only in this Retriever, never saved
+
+    @property
+    def chunks(self) -> list[dict]:
+        return self.bm25.chunks
+
+    def with_uploads(self, new_chunks: list[dict]) -> "Retriever":
+        """A NEW retriever = the shared index + these extra chunks. The shared index is never changed, so one
+        visitor's upload is never visible to another visitor."""
+        if self.dense is None:
+            raise RuntimeError("dense index not loaded")
+        known = {c["id"] for c in self.chunks}
+        new_chunks = [c for c in new_chunks if c["id"] not in known]
+        if self.uploads is None:
+            uploads = DenseIndex(new_chunks, self.dense.embedder, path=None, rebuild=True,
+                                 collection=f"uploads-{uuid.uuid4().hex[:12]}")
+        else:
+            uploads = self.uploads
+            uploads.add(new_chunks)
+        return Retriever(self.chunks + new_chunks, self.dense, self.reranker, uploads)
+
+    def _dense(self, query: str, k: int) -> list[Hit]:
+        hits = self.dense.search(query, k)
+        if self.uploads is not None and self.uploads.col.count():
+            hits = sorted(hits + self.uploads.search(query, k), key=lambda h: -h.score)[:k]  # same model -> comparable
+        return hits
 
     def search(self, query: str, k: int = 5, method: str = DEFAULT_METHOD) -> list[Hit]:
         if method not in METHODS:
@@ -154,10 +186,10 @@ class Retriever:
         if self.dense is None:
             raise RuntimeError("dense index not loaded")
         if method == "dense":
-            return self.dense.search(query, k)
+            return self._dense(query, k)
         # Dense goes first so it wins exact ties: customers ask in their own words, not the document's
         # (found by a test: "identity papers ... bank account" tied 1st/2nd vs 2nd/1st, BM25 was fooled by "bank").
-        fused = rrf(self.dense.search(query, CANDIDATES), self.bm25.search(query, CANDIDATES), k=CANDIDATES)
+        fused = rrf(self._dense(query, CANDIDATES), self.bm25.search(query, CANDIDATES), k=CANDIDATES)
         if method == "hybrid":
             return fused[:k]
         if self.reranker is None:
