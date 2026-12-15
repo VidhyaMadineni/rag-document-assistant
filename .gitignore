@@ -13,4 +13,7 @@ __pycache__/
 data/index/
 data/chunks.jsonl
 .models/
+
+# Raw eval output (timings change every run); the tables in eval/RESULTS.md and eval/EXPERIMENTS.md are committed
+eval/*_results.json
 data/*.log

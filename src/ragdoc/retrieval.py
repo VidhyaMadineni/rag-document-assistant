@@ -12,7 +12,16 @@ from dataclasses import dataclass
 
 from rank_bm25 import BM25Okapi
 
-from ragdoc.config import COLLECTION, EMBED_MODEL, INDEX_DIR, MODELS_DIR, RERANK_MODEL
+from ragdoc.config import (
+    COLLECTION,
+    DEFAULT_METHOD,
+    EMBED_MODEL,
+    INDEX_DIR,
+    MODELS_DIR,
+    QUERY_INSTRUCTION,
+    RERANK_MODEL,
+    TITLE_IN_EMBEDDING,
+)
 
 METHODS = ("bm25", "dense", "hybrid", "rerank")
 RRF_K = 60
@@ -51,15 +60,17 @@ class BM25Index:
 class Embedder:
     """bge-small through fastembed (ONNX runtime: no PyTorch, ~130 MB model, runs on a laptop CPU)."""
 
-    def __init__(self, model: str = EMBED_MODEL):
+    def __init__(self, model: str = EMBED_MODEL, query_instruction: str = QUERY_INSTRUCTION):
         from fastembed import TextEmbedding
+        self.name = model
+        self.query_instruction = query_instruction
         self.model = TextEmbedding(model_name=model, cache_dir=str(MODELS_DIR))
 
     def passages(self, texts: list[str]) -> list[list[float]]:
         return [v.tolist() for v in self.model.passage_embed(texts)]
 
     def query(self, text: str) -> list[float]:
-        return next(iter(self.model.query_embed(text))).tolist()
+        return next(iter(self.model.query_embed(self.query_instruction + text))).tolist()
 
 
 def _chroma(path=None):
@@ -74,28 +85,31 @@ def _chroma(path=None):
 class DenseIndex:
     """Chroma collection holding one vector per chunk (cosine distance)."""
 
-    def __init__(self, chunks: list[dict], embedder: Embedder, path=INDEX_DIR, rebuild: bool = False):
+    def __init__(self, chunks: list[dict], embedder: Embedder, path=INDEX_DIR, rebuild: bool = False,
+                 title_in_embedding: bool = TITLE_IN_EMBEDDING):
         self.by_id = {c["id"]: c for c in chunks}
         self.embedder = embedder
+        self.title_in_embedding = title_in_embedding
+        # The saved index is only reused if it was built the same way from the same chunks; otherwise it is rebuilt.
+        signature = f"{embedder.name}|title={title_in_embedding}|n={len(chunks)}|first={chunks[0]['id'] if chunks else ''}"
         client = _chroma(path)
-        if rebuild:
-            try:
+        existing = {c.name if hasattr(c, "name") else c for c in client.list_collections()}
+        if COLLECTION in existing:
+            col = client.get_collection(COLLECTION, embedding_function=None)
+            if rebuild or (col.metadata or {}).get("signature") != signature or col.count() != len(chunks):
                 client.delete_collection(COLLECTION)
-            except Exception:
-                pass
-        self.col = client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine"},
+        self.col = client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine", "signature": signature},
                                                    embedding_function=None)
-        if self.col.count() != len(chunks):  # new or stale index -> build it
-            if self.col.count():
-                client.delete_collection(COLLECTION)
-                self.col = client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine"},
-                                                           embedding_function=None)
+        if self.col.count() == 0:
             self._add(chunks)
+
+    def embed_text(self, chunk: dict) -> str:
+        return f"{chunk['title']}: {chunk['text']}" if self.title_in_embedding else chunk["text"]
 
     def _add(self, chunks: list[dict], batch: int = 128) -> None:
         for s in range(0, len(chunks), batch):
             part = chunks[s:s + batch]
-            self.col.add(ids=[c["id"] for c in part], embeddings=self.embedder.passages([c["text"] for c in part]),
+            self.col.add(ids=[c["id"] for c in part], embeddings=self.embedder.passages([self.embed_text(c) for c in part]),
                          metadatas=[{"doc": c["doc"], "page": c["page"]} for c in part])
 
     def search(self, query: str, k: int) -> list[Hit]:
@@ -132,7 +146,7 @@ class Retriever:
         self.dense = dense
         self.reranker = reranker
 
-    def search(self, query: str, k: int = 5, method: str = "hybrid") -> list[Hit]:
+    def search(self, query: str, k: int = 5, method: str = DEFAULT_METHOD) -> list[Hit]:
         if method not in METHODS:
             raise ValueError(f"method must be one of {METHODS}")
         if method == "bm25":
