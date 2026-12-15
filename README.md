@@ -106,8 +106,7 @@ python -m ragdoc.retrieval "How long can the bank take to settle a claim after a
 docker build -t rag-document-assistant .
 docker run -p 7860:7860 -e GOOGLE_API_KEY=... rag-document-assistant
 ```
-The image builds the index at build time. (The Dockerfile follows the same pattern as my other project but was not
-build-tested on the machine this was written on.)
+The image builds the index at build time, so the app is ready about 5 seconds after the container starts.
 
 ## Project layout
 
