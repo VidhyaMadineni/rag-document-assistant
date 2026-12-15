@@ -1,5 +1,9 @@
 """Project paths and settings in one place."""
+import os
 from pathlib import Path
+
+# Windows without Developer Mode can't make symlinks; the model cache still works, so hide the warning.
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
@@ -13,6 +17,9 @@ CHUNK_OVERLAP = 120
 
 # Embeddings: small English model, runs on CPU through ONNX (fastembed), no PyTorch needed.
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+# Cross-encoder for optional reranking (80 MB, Apache-2.0). Larger rerankers (1-2 GB) don't fit free hosting.
+RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
+MODELS_DIR = ROOT / ".models"       # downloaded model files (not committed)
 COLLECTION = "docs"
 
 # Retrieval

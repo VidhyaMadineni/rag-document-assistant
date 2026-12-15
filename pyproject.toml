@@ -14,6 +14,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = ["models: loads the real embedding / reranker models (downloaded once, ~150 MB)"]
 
 [tool.ruff]
 line-length = 125
