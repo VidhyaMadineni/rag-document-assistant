@@ -32,3 +32,9 @@ COLLECTION = "docs"
 # customer-worded questions; BM25 pulled hybrid down, and the reranker added ~1.5 s per question without a gain.
 TOP_K = 5
 DEFAULT_METHOD = "dense"
+
+# Refusal layer 1 (before any LLM call): if the best dense score is below this, the question is off-topic.
+# Measured 15 Dec: off-topic questions (cake, cricket, weather, "hello") scored 0.46-0.56; the lowest answerable golden
+# question scored 0.614. Banking-adjacent questions the documents don't answer (repo rate: 0.72) pass this layer, so
+# layer 2 is the LLM itself, told to say NOT_FOUND when the passages don't contain the answer.
+MIN_SCORE = 0.60
