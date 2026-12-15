@@ -11,4 +11,5 @@ __pycache__/
 
 # Built at ingest time (python -m ragdoc.ingest); the source PDFs in data/docs are committed
 data/index/
+data/chunks.jsonl
 data/*.log
