@@ -3,7 +3,10 @@
 Bank customers in India ask questions in plain words and get a short answer that cites the exact document and page,
 or an honest "I couldn't find this in the documents". Built on six official RBI, SEBI and Government of India documents.
 
-![CI](https://github.com/VidhyaMadineni/rag-document-assistant/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/VidhyaMadineni/rag-document-assistant/actions/workflows/ci.yml/badge.svg) [![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://vidhya-rag-document-assistant.streamlit.app/)
+
+**Live demo: https://vidhya-rag-document-assistant.streamlit.app/** (first visit after a quiet spell: about 2 minutes while it
+builds the search index; the free Gemini quota is shared, so when it runs out the app shows the matching passages instead)
 
 > "Someone made a payment from my account that I didn't make. Will I lose the money?"
 > → the question is embedded, the closest passages are found in a vector database, and the LLM answers **only** from
