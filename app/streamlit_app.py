@@ -1,11 +1,16 @@
 """Streamlit app: a bank customer asks a question, gets a short answer with [n] citations and the exact passages
 (document + page), or an honest "not in these documents".   Run:  streamlit run app/streamlit_app.py
 """
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-from ragdoc.config import DOCS_DIR
-from ragdoc.ingest import title_from_filename
-from ragdoc.service import MAX_UPLOAD_MB, Assistant, UploadError, chunks_from_upload
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # Streamlit Cloud does not install the package
+
+from ragdoc.config import DOCS_DIR  # noqa: E402
+from ragdoc.ingest import title_from_filename  # noqa: E402
+from ragdoc.service import MAX_UPLOAD_MB, Assistant, UploadError, chunks_from_upload  # noqa: E402
 
 st.set_page_config(page_title="Ask the Banking Rules", page_icon="📄", layout="centered")
 
