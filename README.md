@@ -21,7 +21,7 @@ or an honest "I couldn't find this in the documents". Built on six official RBI,
 | **Answer + guardrails** | Grounded prompt with [n] citations; three refusal guards (off-topic score, the LLM's NOT_FOUND, no valid citation); retrieved text treated as data, never instructions |
 | **App + API** | Streamlit app (examples, cited sources, closest passages on a refusal, upload your own PDF) and FastAPI (`/health`, `/ask`, `/ingest`). Works without an LLM key in search-only mode |
 | **Evaluation** | 30 golden questions in customer words (24 answerable with document + pages + key facts, 6 that the documents don't cover). Retrieval eval needs no key; answer eval uses one LLM call per question |
-| **Tests + CI** | 60 pytest tests (the LLM is a scripted fake, so no key is needed), ruff, GitHub Actions that also builds the real index and runs the retrieval eval |
+| **Tests + CI** | 62 pytest tests (the LLM is a scripted fake, so no key is needed), ruff, GitHub Actions that also builds the real index and runs the retrieval eval |
 
 ## Architecture
 
@@ -94,7 +94,7 @@ cp .env.example .env                                  # add a free GOOGLE_API_KE
 streamlit run app/streamlit_app.py                    # the app (first start builds the index, ~2 minutes)
 uvicorn ragdoc.api:app --port 8000                    # the API, docs at http://localhost:8000/docs
 
-pytest -q                                             # 60 tests, no key needed
+pytest -q                                             # 62 tests, no key needed
 python -m ragdoc.evaluate                             # retrieval eval -> eval/RESULTS.md (no key needed)
 python -m ragdoc.evaluate_answers                     # answer eval -> eval/ANSWER_RESULTS.md (30 LLM calls)
 python -m ragdoc.retrieval "How long can the bank take to settle a claim after a death?"   # compare all 4 methods
@@ -124,7 +124,7 @@ src/ragdoc/
 app/streamlit_app.py   the UI
 eval/                  golden.json, experiments.py, RESULTS.md, EXPERIMENTS.md, ANSWER_RESULTS.md
 data/docs/             the six PDFs + SOURCES.md
-tests/                 60 tests, including a hand-built PDF fixture and a fake LLM
+tests/                 62 tests, including a hand-built PDF fixture and a fake LLM
 ```
 
 ## Limitations (honest)

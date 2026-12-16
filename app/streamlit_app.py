@@ -79,7 +79,7 @@ if (submitted or question) and len(question.strip()) >= 3:
         a = assistant.ask(question.strip(), retriever=retriever)
     if a.refused:
         st.warning(a.text)
-    elif a.reason == "no_llm":
+    elif a.reason in ("no_llm", "llm_error"):
         st.info(a.text)
     else:
         st.markdown(a.text)

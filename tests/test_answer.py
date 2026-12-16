@@ -87,3 +87,23 @@ def test_injected_instruction_stays_inside_the_data_block():
 def test_prompt_lists_title_and_page_for_each_passage():
     ctx = ans.build_context(HITS)
     assert "[1] (Test Scheme, page 18)" in ctx and "[2] (Test Scheme, page 6)" in ctx
+
+
+class FailingLLM:
+    def __init__(self, err):
+        self.err = err
+
+    def invoke(self, messages):
+        raise self.err
+
+
+def test_quota_error_shows_passages_instead_of_crashing():
+    err = RuntimeError("429 RESOURCE_EXHAUSTED: You exceeded your current quota")
+    a = ans.answer("When can I go to the Ombudsman?", FakeRetriever(HITS), FailingLLM(err))
+    assert a.reason == "llm_error" and not a.refused and a.text == ans.QUOTA_TEXT
+    assert [h.chunk["page"] for h in a.sources] == [18, 6] and a.source_numbers == [1, 2]
+
+
+def test_other_llm_error_gets_the_general_message():
+    a = ans.answer("When can I go to the Ombudsman?", FakeRetriever(HITS), FailingLLM(ConnectionError("timed out")))
+    assert a.reason == "llm_error" and a.text == ans.LLM_ERROR_TEXT and a.sources
